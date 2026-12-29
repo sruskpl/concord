@@ -12,6 +12,28 @@ from io import StringIO
 from sqlalchemy import func
 from auth import get_current_user
 
+def require_role(*allowed_roles):
+    def role_checker(current_user=Depends(get_current_user)):
+
+        user_role = current_user["role"]
+
+        if isinstance(user_role, UserRole):
+            user_role = user_role.value
+
+        allowed_role_values = [
+            role.value for role in allowed_roles
+        ]
+
+        if user_role not in allowed_role_values:
+            raise HTTPException(
+                status_code=403,
+                detail="You are not authorised to perform this action."
+            )
+
+        return current_user
+
+    return role_checker
+
 app = FastAPI()
 
 Base.metadata.create_all(bind=engine)
@@ -126,7 +148,9 @@ def login_user(
 def upload_file(
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(
+        require_role(UserRole.OPERATOR, UserRole.ADMIN)
+    )
 ):
 
     current_session = (
@@ -292,7 +316,9 @@ def upload_file(
 def reconcile(
     session_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(
+        require_role(UserRole.OPERATOR, UserRole.ADMIN)
+    )
 ):
 
     transactions = (
@@ -616,7 +642,9 @@ def reconcile(
 )
 def start_session(
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(
+        require_role(UserRole.OPERATOR, UserRole.ADMIN)
+    )
 ):
 
     today = datetime.now(UTC).date()
@@ -666,7 +694,16 @@ def start_session(
     }
 
 @app.get("/sessions")
-def get_sessions(db: Session = Depends(get_db)):
+def get_sessions(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(
+        require_role(
+            UserRole.OPERATOR,
+            UserRole.REVIEWER,
+            UserRole.ADMIN
+        )
+    )
+):
 
     sessions = (
         db.query(ReconciliationSession)
@@ -682,7 +719,9 @@ def validate_upload(
     source: SourceType = Form(...),
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(
+        require_role(UserRole.OPERATOR, UserRole.ADMIN)
+    )
 ):
 
     session = (
@@ -1211,7 +1250,9 @@ def add_comment(
     id:int,
     comment_data:ExceptionCommentCreate,
     db:Session = Depends(get_db),
-    current_user:User=Depends(get_current_user)
+    current_user: User = Depends(
+        require_role(UserRole.REVIEWER, UserRole.ADMIN)
+    )
 ):
 
     exception = (
@@ -1255,7 +1296,9 @@ def update_exception_status(
     id: int,
     status_update: ExceptionStatusUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(
+        require_role(UserRole.REVIEWER, UserRole.ADMIN)
+    )
 ):
 
     exception = (
@@ -1320,14 +1363,12 @@ def update_exception_status(
 
     return exception
 
-@app.get(
-    "/audit-logs",
-    response_model=list[AuditLogResponse]
-)
+@app.get("/audit-logs", response_model=list[AuditLogResponse])
 def get_audit_logs(
-
-    db: Session = Depends(get_db)
-
+    db: Session = Depends(get_db),
+    current_user: User = Depends(
+        require_role(UserRole.ADMIN)
+    )
 ):
 
     logs = (
@@ -1351,7 +1392,10 @@ def get_audit_logs(
     response_model=list[AuditLogResponse]
 )
 def get_operator_logs(
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(
+        require_role(UserRole.OPERATOR, UserRole.ADMIN)
+    )
 ):
 
     return (
@@ -1380,9 +1424,11 @@ def get_operator_logs(
 
 @app.get("/reviewer/reports")
 def reviewer_reports(
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(
+        require_role(UserRole.REVIEWER, UserRole.ADMIN)
+    )
 ):
-
     current_session = (
     db.query(ReconciliationSession)
     .filter(
@@ -1545,7 +1591,10 @@ def reviewer_reports(
 
 @app.get("/admin/dashboard")
 def admin_dashboard(
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(
+        require_role(UserRole.ADMIN)
+    )
 ):
 
     total_users = db.query(User).count()
@@ -1611,9 +1660,10 @@ def admin_dashboard(
     response_model=list[UserResponse]
 )
 def get_admin_users(
-
-    db: Session = Depends(get_db)
-
+    db: Session = Depends(get_db),
+    current_user: User = Depends(
+        require_role(UserRole.ADMIN)
+    )
 ):
 
     return (
@@ -1632,9 +1682,10 @@ def get_admin_users(
 
 @app.get("/admin/reports")
 def admin_reports(
-
-    db: Session = Depends(get_db)
-
+    db: Session = Depends(get_db),
+    current_user: User = Depends(
+        require_role(UserRole.ADMIN)
+    )
 ):
 
     total_users = db.query(User).count()
