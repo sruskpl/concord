@@ -107,8 +107,6 @@ Concord currently supports three operational roles—Operator, Reviewer, and Adm
 ### Exception Investigation Comments
 ![Exception Investigation](frontend_react/frontend_react/public/images/exception-investigation-comments-1.png)
 
-![Investigation Comments](frontend_react/frontend_react/public/images/exception-investigation-comments-2.png) 
-
 
 ### Admin Dashboard
 ![Admin Dashboard 1](frontend_react/frontend_react/public/images/admin-dashboard-1.png)
